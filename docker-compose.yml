@@ -1,0 +1,54 @@
+# Local Valkey stack for the Redis-connector compatibility tests.
+# Run ./scripts/setup.sh first: it generates the certs and the ACL file mounted below.
+#
+# VALKEY_IMAGE defaults to the version these tests were last verified against.
+# Use VALKEY_IMAGE=valkey/valkey:latest to try the newest release.
+x-valkey: &valkey
+  image: ${VALKEY_IMAGE:-valkey/valkey:9.2.2}
+  restart: unless-stopped
+  volumes:
+    - ./docker/conf:/etc/valkey:ro
+    - ./docker/healthcheck.sh:/usr/local/bin/healthcheck.sh:ro
+    - ./certs:/certs:ro
+
+x-health: &health
+  interval: 2s
+  timeout: 3s
+  retries: 15
+
+services:
+  # Plain-text baseline.
+  valkey-plain:
+    <<: *valkey
+    container_name: valkey-poc-plain
+    command: ["valkey-server", "/etc/valkey/valkey-plain.conf"]
+    ports:
+      - "${VALKEY_PLAIN_PORT:-16379}:6379"
+    healthcheck:
+      <<: *health
+      test: ["CMD", "sh", "/usr/local/bin/healthcheck.sh", "6379"]
+
+  # TLS only, server certificate verified by the client (the production-like setup).
+  valkey-tls:
+    <<: *valkey
+    container_name: valkey-poc-tls
+    command: ["valkey-server", "/etc/valkey/valkey-tls.conf"]
+    ports:
+      - "${VALKEY_TLS_PORT:-16380}:6380"
+    healthcheck:
+      <<: *health
+      test: ["CMD", "sh", "/usr/local/bin/healthcheck.sh", "6380",
+             "--tls", "--cacert", "/certs/ca.crt", "--sni", "localhost"]
+
+  # TLS + required client certificate (mutual TLS). Optional coverage.
+  valkey-mtls:
+    <<: *valkey
+    container_name: valkey-poc-mtls
+    command: ["valkey-server", "/etc/valkey/valkey-mtls.conf"]
+    ports:
+      - "${VALKEY_MTLS_PORT:-16381}:6381"
+    healthcheck:
+      <<: *health
+      test: ["CMD", "sh", "/usr/local/bin/healthcheck.sh", "6381",
+             "--tls", "--cacert", "/certs/ca.crt", "--sni", "localhost",
+             "--cert", "/certs/client.crt", "--key", "/certs/client.key"]

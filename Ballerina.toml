@@ -1,0 +1,13 @@
+[package]
+org = "lakshanweerasinghe"
+name = "valkey_redis_poc"
+version = "0.1.0"
+distribution = "2201.14.2"
+
+[build-options]
+observabilityIncluded = false
+
+[[dependency]]
+org = "ballerinax"
+name = "redis"
+version = "3.5.1"
